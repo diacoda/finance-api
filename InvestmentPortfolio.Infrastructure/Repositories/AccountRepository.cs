@@ -10,47 +10,6 @@ public class AccountRepository : IAccountRepository
     private readonly AppDbContext _context;
     public AccountRepository(AppDbContext context) => _context = context;
 
-    public IEnumerable<Account> GetAll() =>
-        _context.Accounts
-                .Include(a => a.Holdings)
-                .AsNoTracking()
-                .ToList();
-
-    public Account GetById(int id) =>
-        _context.Accounts
-                .Include(a => a.Holdings)
-                .FirstOrDefault(a => a.Id == id)!;
-
-    public Account Add(Account account)
-    {
-        _context.Accounts.Add(account);
-        _context.SaveChanges();
-        return account;
-    }
-
-    public Account Update(int id, Account account)
-    {
-        var existing = _context.Accounts.FirstOrDefault(a => a.Id == id);
-        if (existing is null) return null!;
-
-        // Rename & type change via domain methods/properties
-        if (existing.Name.Value != account.Name.Value) existing.Rename(account.Name);
-        if (existing.Type != account.Type) existing.GetType().GetProperty(nameof(existing.Type))!.SetValue(existing, account.Type);
-
-        _context.SaveChanges();
-        return existing;
-    }
-
-    public bool Delete(int id)
-    {
-        var account = _context.Accounts.Find(id);
-        if (account is null) return false;
-
-        _context.Accounts.Remove(account);
-        _context.SaveChanges();
-        return true;
-    }
-
     public async Task<IEnumerable<Account>> GetAllAsync(CancellationToken ct = default) =>
         await _context.Accounts
                       .Include(a => a.Holdings)

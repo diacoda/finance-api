@@ -1,0 +1,120 @@
+#################################################################
+# InvestmentPortfolio HTTP Test Suite
+# How to use:
+# 1) Start the API (Debug/Run)
+# 2) Run "Create Account" below, copy the returned `id` and set @accountId
+# 3) Run "Add Holding", copy returned `id` and set @holdingId
+# 4) Run the rest of the requests as needed
+#################################################################
+
+@API_HostAddress = http://localhost:5299
+@accountId = 4        # <-- set after creating an account
+@holdingId = 1        # <-- set after adding a holding
+@json = application/json
+
+############################################################
+# ACCOUNTS
+############################################################
+
+# Create Account
+POST {{API_HostAddress}}/api/Account
+Content-Type: {{json}}
+Accept: application/json
+
+{
+  "name": "Sample-TFSA",
+  "type": "TFSA",
+  "holdings": []
+}
+
+###
+
+# Get All Accounts
+GET {{API_HostAddress}}/api/Account
+Accept: application/json
+
+###
+
+# Get Account by Id
+GET {{API_HostAddress}}/api/Account/{{accountId}}
+Accept: application/json
+
+###
+
+# Update Account (rename and/or change type)
+PUT {{API_HostAddress}}/api/Account/{{accountId}}
+Content-Type: {{json}}
+Accept: application/json
+
+{
+  "id": {{accountId}},
+  "name": "Renamed-TFSA",
+  "type": "RRSP",
+  "holdings": []  // ignored by server; holdings managed via dedicated endpoints
+}
+
+###
+
+# Delete Account
+DELETE {{API_HostAddress}}/api/Account/{{accountId}}
+Accept: application/json
+
+###
+
+############################################################
+# HOLDINGS (as a sub-resource of Account)
+############################################################
+
+# Get Holdings for Account
+GET {{API_HostAddress}}/api/Account/{{accountId}}/holdings
+Accept: application/json
+###
+
+# Add Holding to Account
+POST {{API_HostAddress}}/api/Account/{{accountId}}/holdings
+Content-Type: {{json}}
+Accept: application/json
+
+{
+  "symbol": "VFV.TO",
+  "quantity": 10.5
+}
+
+###
+
+# Update Holding (change symbol and/or quantity)
+PUT {{API_HostAddress}}/api/Account/{{accountId}}/holdings/{{holdingId}}
+Content-Type: {{json}}
+Accept: application/json
+
+{
+  "id": {{holdingId}},
+  "symbol": "VFV.TO",
+  "quantity": 11.0,
+  "accountId": {{accountId}}
+}
+
+###
+
+# Delete Holding
+DELETE {{API_HostAddress}}/api/Account/{{accountId}}/holdings/{{holdingId}}
+Accept: application/json
+
+###
+
+############################################################
+# Negative/validation examples (expect 400 Bad Request)
+# (Requires FluentValidation wired as in our last changes)
+############################################################
+
+# Create Account - invalid (missing name)
+POST {{API_HostAddress}}/api/Account
+Content-Type: {{json}}
+Accept: application/json
+
+{
+  "name": "",
+  "type": "TFSA",
+  "holdings": []
+}
+

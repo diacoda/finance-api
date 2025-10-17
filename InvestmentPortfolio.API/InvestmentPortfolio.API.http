@@ -1,79 +1,53 @@
 #################################################################
-# InvestmentPortfolio HTTP Test Suite
-# How to use:
-# 1) Start the API (Debug/Run)
-# 2) Run "Create Account" below, copy the returned `id` and set @accountId
-# 3) Run "Add Holding", copy returned `id` and set @holdingId
-# 4) Run the rest of the requests as needed
+# Zero -> Zero E2E (using named responses; works if IDs don't start at 1)
+# Sequence:
+#  0) Optional: list accounts
+#  1) Create account
+#  2) Add holding
+#  3) Update holding
+#  4) Update account
+#  5) Delete holding
+#  6) Delete account
+#  7) Verify: DB empty again
+#
+# Requires: VS Code + REST Client extension
 #################################################################
 
 @API_HostAddress = http://localhost:5299
-@accountId = 4        # <-- set after creating an account
-@holdingId = 1        # <-- set after adding a holding
 @json = application/json
 
 ############################################################
-# ACCOUNTS
+# 0) (Optional) See what's there now
+# @name listBefore
 ############################################################
+GET {{API_HostAddress}}/api/v1/Account
+Accept: {{json}}
 
-# Create Account
-POST {{API_HostAddress}}/api/Account
+###
+
+############################################################
+# 1) Create Account
+# @name createAccount
+############################################################
+POST {{API_HostAddress}}/api/v1/Account
 Content-Type: {{json}}
-Accept: application/json
+Accept: {{json}}
 
 {
-  "name": "Sample-TFSA",
-  "type": "TFSA",
-  "holdings": []
+  "name": "E2E-TFSA",
+  "type": "TFSA"
 }
 
 ###
 
-# Get All Accounts
-GET {{API_HostAddress}}/api/Account
-Accept: application/json
-
-###
-
-# Get Account by Id
-GET {{API_HostAddress}}/api/Account/{{accountId}}
-Accept: application/json
-
-###
-
-# Update Account (rename and/or change type)
-PUT {{API_HostAddress}}/api/Account/{{accountId}}
-Content-Type: {{json}}
-Accept: application/json
-
-{
-  "id": {{accountId}},
-  "name": "Renamed-TFSA",
-  "type": "RRSP",
-  "holdings": []  // ignored by server; holdings managed via dedicated endpoints
-}
-
-###
-
-# Delete Account
-DELETE {{API_HostAddress}}/api/Account/{{accountId}}
-Accept: application/json
-
-###
-
 ############################################################
-# HOLDINGS (as a sub-resource of Account)
+# 2) Add Holding to that Account
+#    Uses the account id from the previous "createAccount" response
+# @name addHolding
 ############################################################
-
-# Get Holdings for Account
-GET {{API_HostAddress}}/api/Account/{{accountId}}/holdings
-Accept: application/json
-###
-
-# Add Holding to Account
-POST {{API_HostAddress}}/api/Account/{{accountId}}/holdings
+POST {{API_HostAddress}}/api/v1/Account/{{createAccount.response.body.$.id}}/holdings
 Content-Type: {{json}}
-Accept: application/json
+Accept: {{json}}
 
 {
   "symbol": "VFV.TO",
@@ -82,39 +56,58 @@ Accept: application/json
 
 ###
 
-# Update Holding (change symbol and/or quantity)
-PUT {{API_HostAddress}}/api/Account/{{accountId}}/holdings/{{holdingId}}
+############################################################
+# 3) Update Holding (e.g., quantity -> 12.0)
+#    Uses account id from "createAccount" and holding id from "addHolding"
+# @name updateHolding
+############################################################
+PUT {{API_HostAddress}}/api/v1/Account/{{createAccount.response.body.$.id}}/holdings/{{addHolding.response.body.$.id}}
 Content-Type: {{json}}
-Accept: application/json
+Accept: {{json}}
 
 {
-  "id": {{holdingId}},
   "symbol": "VFV.TO",
-  "quantity": 11.0,
-  "accountId": {{accountId}}
+  "quantity": 12.0
 }
 
 ###
 
-# Delete Holding
-DELETE {{API_HostAddress}}/api/Account/{{accountId}}/holdings/{{holdingId}}
-Accept: application/json
-
-###
-
 ############################################################
-# Negative/validation examples (expect 400 Bad Request)
-# (Requires FluentValidation wired as in our last changes)
+# 4) Update Account (rename + change type)
+# @name updateAccount
 ############################################################
-
-# Create Account - invalid (missing name)
-POST {{API_HostAddress}}/api/Account
+PUT {{API_HostAddress}}/api/v1/Account/{{createAccount.response.body.$.id}}
 Content-Type: {{json}}
-Accept: application/json
+Accept: {{json}}
 
 {
-  "name": "",
-  "type": "TFSA",
-  "holdings": []
+  "name": "E2E-RRSP",
+  "type": "RRSP"
 }
 
+###
+
+############################################################
+# 5) Delete Holding
+# @name deleteHolding
+############################################################
+DELETE {{API_HostAddress}}/api/v1/Account/{{createAccount.response.body.$.id}}/holdings/{{addHolding.response.body.$.id}}
+Accept: {{json}}
+
+###
+
+############################################################
+# 6) Delete Account
+# @name deleteAccount
+############################################################
+DELETE {{API_HostAddress}}/api/v1/Account/{{createAccount.response.body.$.id}}
+Accept: {{json}}
+
+###
+
+############################################################
+# 7) Verify: DB Empty Again (no accounts)
+# @name listAfter
+############################################################
+GET {{API_HostAddress}}/api/v1/Account
+Accept: {{json}}

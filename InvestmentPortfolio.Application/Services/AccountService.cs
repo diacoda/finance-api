@@ -9,22 +9,24 @@ using InvestmentPortfolio.Domain.ValueObjects;
 public class AccountService : IAccountService
 {
     private readonly IAccountRepository _repo;
+    private readonly IAccountReadService _read;
     private readonly AddHoldingCommandHandler _addHoldingHandler;
 
-    public AccountService(IAccountRepository repo, AddHoldingCommandHandler addHoldingHandler)
+    public AccountService(
+        IAccountRepository repo,
+        AddHoldingCommandHandler addHoldingHandler,
+        IAccountReadService read)
     {
         _repo = repo;
         _addHoldingHandler = addHoldingHandler;
+        _read = read;
     }
 
     public async Task<IEnumerable<AccountDto>> GetAllAccountsAsync(CancellationToken ct = default) =>
-        (await _repo.GetAllAsync(ct)).Select(AccountMapper.ToDto);
+        await _read.GetAllAsync(ct);
 
-    public async Task<AccountDto?> GetAccountByIdAsync(int id, CancellationToken ct = default)
-    {
-        var account = await _repo.GetByIdAsync(id, ct);
-        return account is null ? null : AccountMapper.ToDto(account);
-    }
+    public async Task<AccountDto?> GetAccountByIdAsync(int id, CancellationToken ct = default) =>
+        await _read.GetByIdAsync(id, ct);
 
     public async Task<AccountDto> CreateAccountAsync(AccountDto dto, CancellationToken ct = default)
     {

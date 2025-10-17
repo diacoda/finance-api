@@ -44,7 +44,7 @@ namespace InvestmentPortfolio.Infrastructure.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("Quantity")
-                        .HasColumnType("TEXT");
+                        .HasColumnType("REAL");
 
                     b.Property<string>("Symbol")
                         .IsRequired()

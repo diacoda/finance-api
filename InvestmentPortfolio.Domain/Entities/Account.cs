@@ -4,8 +4,10 @@ using InvestmentPortfolio.Domain.Enums;
 using InvestmentPortfolio.Domain.ValueObjects;
 using InvestmentPortfolio.Domain.Events;
 using InvestmentPortfolio.Domain.Pricing;
+using System.Reflection.Metadata;
+using InvestmentPortfolio.Domain.Common;
 
-public class Account
+public class Account : Entity, IAggregateRoot
 {
     public int Id { get; private set; }
     public AccountName Name { get; private set; } = null!;
@@ -29,7 +31,8 @@ public class Account
         _holdings.Add(holding);
 
         // TODO: raise domain event via dispatcher when wired
-        // _domainEvents.Add(new HoldingAdded(Id, holding.Id, symbol, quantity));
+        // _domainEvents.Add();
+        RaiseDomainEvent(new HoldingAdded(Id, holding.Id, symbol, quantity));
         return holding;
     }
 
@@ -49,8 +52,7 @@ public class Account
         if (newQuantity is not null)
         {
             holding.ChangeQuantity(newQuantity);
-            // TODO: raise domain event later
-            // _domainEvents.Add(new HoldingQuantityChanged(Id, holding.Id, newQuantity));
+            RaiseDomainEvent(new HoldingQuantityChanged(Id, holding.Id, newQuantity));
         }
     }
 

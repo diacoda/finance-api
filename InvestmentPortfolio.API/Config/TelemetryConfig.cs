@@ -3,6 +3,7 @@ using OpenTelemetry.Trace;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Logs;
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 
 namespace InvestmentPortfolio.API.Config;
 
@@ -17,63 +18,47 @@ public static class TelemetryConfig
         var serviceName = "InvestmentPortfolio.API";
         var serviceVersion = "1.0.0";
 
-        // Traces
-        services.AddOpenTelemetry()
-            .ConfigureResource(r => r.AddService(serviceName, serviceVersion))
-            .WithTracing(tracing =>
-            {
-                tracing
-                    .AddAspNetCoreInstrumentation(o =>
-                    {
-                        o.RecordException = true;
-                        o.Filter = ctx =>
-                        {
-                            var path = ctx.Request.Path;
-                            return !(
-                                path.StartsWithSegments("/health") ||
-                                path.StartsWithSegments("/metrics") ||
-                                path.StartsWithSegments("/telemetry")
-                            );
-                        };
-                    })
-                    .AddHttpClientInstrumentation(o => o.RecordException = true)
-                    .AddEntityFrameworkCoreInstrumentation()
-                    .AddOtlpExporter(o =>
-                    {
-                        o.Endpoint = new Uri("http://localhost:4317"); // Docker container hostname
-                    })
-                    .AddConsoleExporter();
-            })
-            .WithMetrics(metrics =>
-            {
-                metrics
-                    .AddAspNetCoreInstrumentation()
-                    .AddHttpClientInstrumentation()
-                    .AddOtlpExporter(o =>
-                    {
-                        o.Endpoint = new Uri("http://localhost:4317");
-                    })
-                    .AddPrometheusExporter(opt =>
-                    {
-                        opt.ScrapeEndpointPath = "http://+:5299/metrics/";
-                    })
-                    .AddConsoleExporter();
-            });
 
-        // Logs (captures ILogger, including Serilog)
-        services.AddLogging(loggingBuilder =>
-        {
-            loggingBuilder.AddOpenTelemetry(options =>
-            {
-                options.SetResourceBuilder(ResourceBuilder.CreateDefault()
-                                    .AddService(serviceName, serviceVersion))
-                       .AddOtlpExporter(o =>
-                       {
-                           o.Endpoint = new Uri("http://localhost:4317"); // Collector OTLP
-                       });
-            });
-        });
+        // OpenTelemetry
+        services.AddOpenTelemetry()
+            .ConfigureResource(r => r.AddService(serviceName: serviceName, serviceVersion: serviceVersion))
+            .WithTracing(t => t
+                .AddSource(serviceName, serviceVersion)
+                .AddAspNetCoreInstrumentation(o =>
+                {
+                    o.RecordException = true;
+                    o.Filter = ctx =>
+                    {
+                        var path = ctx.Request.Path;
+                        return !(
+                            path.StartsWithSegments("/health") ||
+                            path.StartsWithSegments("/metrics") ||
+                            path.StartsWithSegments("/telemetry")
+                        );
+                    };
+                })
+                .AddHttpClientInstrumentation(o => o.RecordException = true)
+                .AddEntityFrameworkCoreInstrumentation()
+                .AddConsoleExporter()
+                .AddOtlpExporter())
+            .WithMetrics(m => m
+                .AddAspNetCoreInstrumentation()
+                .AddHttpClientInstrumentation()
+                .AddConsoleExporter()
+                .AddMeter(serviceName, serviceVersion)
+                .AddOtlpExporter()
+                .AddPrometheusExporter());
+
+        var activitySource = new ActivitySource(serviceName, serviceVersion);
+        //var activitySource = new ActivitySource(serviceName);
+        var meter = new Meter(serviceName, serviceVersion);
+        //var meter = new Meter(serviceName);
+
+        services.AddSingleton(activitySource);
+        services.AddSingleton(meter);
 
         return services;
     }
+
+
 }

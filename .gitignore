@@ -15,3 +15,5 @@ db
 .DS_Store
 publish/
 publish
+logs/
+logs

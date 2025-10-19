@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using Asp.Versioning;
 using InvestmentPortfolio.API.Filters;
 using InvestmentPortfolio.Application.Contracts.Requests;
@@ -14,15 +16,123 @@ namespace InvestmentPortfolio.API.Controllers;
 [Produces("application/json")]
 public class AccountController : ControllerBase
 {
+    private const string _controllerName = "AccountController";
+    private readonly Counter<int> _accountsCreated;
+    private readonly Histogram<double> _requestDuration;
+
     private readonly IAccountService _service;
-    public AccountController(IAccountService service) => _service = service;
+    private readonly ILogger<AccountController> _logger;
+    private readonly ActivitySource _activitySource;
+    private readonly Meter _meter;
+    public AccountController(
+        IAccountService service,
+        ILogger<AccountController> logger,
+        ActivitySource activitySource,
+        Meter meter)
+    {
+        _service = service;
+        _logger = logger;
+        _activitySource = activitySource;
+        _meter = meter;
+        _accountsCreated = _meter.CreateCounter<int>("accounts_created");
+        _requestDuration = _meter.CreateHistogram<double>("request_duration_ms");
+    }
+
+    private async Task<T> TraceAndMeasure<T>(
+        string activityName,
+        Func<Activity?, Task<T>> action,
+        Dictionary<string, object?>? tags = null)
+    {
+        using var activity = _activitySource.StartActivity(activityName);
+        if (tags is not null)
+        {
+            foreach (var (k, v) in tags)
+                activity?.SetTag(k, v);
+        }
+
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            var result = await action(activity);
+            activity?.SetStatus(ActivityStatusCode.Ok);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+            _logger.LogError(ex, "Error in {Activity}", activityName);
+            throw;
+        }
+        finally
+        {
+            sw.Stop();
+            _requestDuration.Record(sw.ElapsedMilliseconds,
+                tags?.ToArray() ?? Array.Empty<KeyValuePair<string, object?>>());
+        }
+    }
 
     // GET: /api/v1/Account
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<AccountDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<IEnumerable<AccountDto>>> GetAll(CancellationToken ct) =>
-        Ok(await _service.GetAllAccountsAsync(ct));
+    public async Task<ActionResult<IEnumerable<AccountDto>>> GetAll(CancellationToken ct)
+    {
+        return await TraceAndMeasure(
+            "GetAllAccounts",
+            async activity =>
+            {
+                var result = await _service.GetAllAccountsAsync(ct);
+                return Ok(result);
+            },
+            new Dictionary<string, object?>
+            {
+            { "component", _controllerName },
+            { "activity", "GetAllAccounts" }
+            });
+    }
+
+    /*
+        // GET: /api/v1/Account
+        [HttpGet]
+        [ProducesResponseType(typeof(IEnumerable<AccountDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+        public async Task<ActionResult<IEnumerable<AccountDto>>> GetAll2(CancellationToken ct)
+        {
+            string activityName = "GetAllAccounts";
+            Dictionary<string, object?>? tags = new()
+            {
+                { "component", _controllerName },
+                { "activity", activityName }
+            };
+
+            using var activity = _activitySource.StartActivity(activityName);
+            if (tags is not null)
+            {
+                foreach (var (k, v) in tags)
+                    activity?.SetTag(k, v);
+            }
+
+            var sw = Stopwatch.StartNew();
+            try
+            {
+                var result = await _service.GetAllAccountsAsync(ct);
+                activity?.SetStatus(ActivityStatusCode.Ok);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+                _logger.LogError(ex, "Error in {Activity}", activityName);
+                throw;
+            }
+            finally
+            {
+                sw.Stop();
+                _requestDuration.Record(sw.ElapsedMilliseconds, tags?.ToArray() ?? Array.Empty<KeyValuePair<string, object?>>());
+            }
+
+        }
+    */
 
     // GET: /api/v1/Account/{id}
     [HttpGet("{id:int}")]
@@ -31,8 +141,21 @@ public class AccountController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<AccountDto>> Get(int id, CancellationToken ct)
     {
+        using var activity = _activitySource.StartActivity("GetAccountById");
+
+        // Add contextual tags to enrich trace data
+        activity?.SetTag("account.id", id);
+        activity?.SetTag("component", "AccountController");
+
         var dto = await _service.GetAccountByIdAsync(id, ct);
-        return dto is null ? NotFound() : Ok(dto);
+        if (dto is null)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, "Account not found");
+            return NotFound();
+        }
+
+        activity?.SetStatus(ActivityStatusCode.Ok);
+        return Ok(dto);
     }
 
     // POST: /api/v1/Account
@@ -47,8 +170,19 @@ public class AccountController : ControllerBase
         [FromBody] CreateAccountRequest req,
         CancellationToken ct)
     {
+        using var activity = _activitySource.StartActivity("CreateAccount");
+        activity?.SetTag("account.name", req.Name);
+        activity?.SetTag("account.type", req.Type);
+        activity?.SetTag("component", _controllerName);
+
+        var stopwatch = Stopwatch.StartNew();
+
         var dto = new AccountDto { Name = req.Name, Type = req.Type };
         var created = await _service.CreateAccountAsync(dto, ct);
+
+        stopwatch.Stop();
+        _requestDuration.Record(stopwatch.ElapsedMilliseconds);
+        _accountsCreated.Add(1);
         return CreatedAtAction(nameof(Get), new { id = created.Id, version = "1.0" }, created);
     }
 
@@ -65,9 +199,26 @@ public class AccountController : ControllerBase
         [FromBody] UpdateAccountRequest req,
         CancellationToken ct)
     {
+        using var activity = _activitySource.StartActivity("UpdateAccount");
+        activity?.SetTag("account.name", req.Name);
+        activity?.SetTag("account.type", req.Type);
+        activity?.SetTag("component", "AccountController");
+
+        var stopwatch = Stopwatch.StartNew();
         var dto = new AccountDto { Id = id, Name = req.Name, Type = req.Type };
         var updated = await _service.UpdateAccountAsync(id, dto, ct);
-        return updated is null ? NotFound() : Ok(updated);
+
+        stopwatch.Stop();
+        _requestDuration.Record(stopwatch.ElapsedMilliseconds);
+
+        if (updated is null)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, "Account not found");
+            return NotFound();
+        }
+
+        activity?.SetStatus(ActivityStatusCode.Ok);
+        return Ok(updated);
     }
 
     // DELETE: /api/v1/Account/{id}

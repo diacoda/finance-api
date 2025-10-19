@@ -1,6 +1,7 @@
 using Serilog;
 using Serilog.Enrichers.Span;
 using Serilog.Events;
+using Serilog.Formatting.Json;
 
 namespace InvestmentPortfolio.API.Config;
 
@@ -17,7 +18,8 @@ public static class LoggingConfig
                .Enrich.WithThreadId()
                .Enrich.WithSpan()
                .MinimumLevel.Override("Microsoft", LogEventLevel.Information)
-               .WriteTo.Console();
+               .WriteTo.Console()
+               .WriteTo.File(new JsonFormatter(), "../logs/app.log", rollingInterval: RollingInterval.Day);
         });
         return host;
     }

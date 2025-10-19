@@ -23,7 +23,6 @@ app.UseAuthorization();
 
 app.MapHealthChecksWithUI();
 //app.MapTelemetryEndpoints();           // Dev-only telemetry UI
-//app.MapPrometheusScrapingEndpoint();   // metrics
-//app.UseOpenTelemetryPrometheusScrapingEndpoint();
+app.UseOpenTelemetryPrometheusScrapingEndpoint();
 app.MapControllers();
 app.Run();

@@ -23,7 +23,7 @@ public class AppDbContext : DbContext
 
     public DbSet<Account> Accounts { get; set; } = null!;
     public DbSet<Holding> Holdings { get; set; } = null!;
-
+    public DbSet<Price> Prices { get; set; } = null!;
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {

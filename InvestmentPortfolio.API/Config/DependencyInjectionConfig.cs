@@ -2,15 +2,18 @@ using FluentValidation;
 using InvestmentPortfolio.API.Filters;
 using InvestmentPortfolio.Application;
 using InvestmentPortfolio.Application.Abstractions;
+using InvestmentPortfolio.Application.Commands;
 using InvestmentPortfolio.Application.Contracts.Requests;
 using InvestmentPortfolio.Application.Contracts.Validation;
 using InvestmentPortfolio.Application.Features.Holdings.AddHolding;
 using InvestmentPortfolio.Application.Interfaces;
 using InvestmentPortfolio.Application.Services;
-using InvestmentPortfolio.Domain.Pricing;
-using InvestmentPortfolio.Infrastructure;
+using InvestmentPortfolio.Domain.Interfaces;
+using InvestmentPortfolio.Domain.ValueObjects;
 using InvestmentPortfolio.Infrastructure.Events;
+using InvestmentPortfolio.Infrastructure.Pricing.Market;
 using InvestmentPortfolio.Infrastructure.Pricing;
+using InvestmentPortfolio.Infrastructure.Providers;
 using InvestmentPortfolio.Infrastructure.Queries;
 using InvestmentPortfolio.Infrastructure.Repositories;
 
@@ -20,6 +23,22 @@ public static class DependencyInjectionConfig
 {
     public static IServiceCollection AddApiDependencies(this IServiceCollection services, IConfiguration config, IHostEnvironment env)
     {
+        // Bind symbols from appsettings.json
+        List<Symbol> symbols = config
+            .GetSection("Symbols")
+            .Get<List<SymbolConfig>>()!
+            .Select(s => new Symbol(s.Value, s.Currency))
+            .ToList();
+        services.AddSingleton(symbols);
+        var holidays = config
+            .GetSection("MarketHolidays")
+            .Get<List<string>>() ?? new List<string>();
+        services.AddSingleton<IMarketCalendar>(new ConfigurableMarketCalendar(holidays));
+        services.AddScoped<FetchDailyPricesCommand>();
+        services.AddScoped<IPriceProvider, InMemoryPriceProvider>();
+        services.AddScoped<IPriceProvider, YahooPriceProvider>();
+        services.AddScoped<IPriceRepository, PriceRepository>();
+
         // Domain + Application services
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
 
@@ -38,7 +57,7 @@ public static class DependencyInjectionConfig
         services.AddScoped(typeof(ValidateRequestFilter<>));
 
         // Providers
-        services.AddSingleton<IPriceProvider, InMemoryPriceProvider>();
+
         services.AddSingleton<InMemoryTraceExporter>();
 
         // Controllers + swagger base

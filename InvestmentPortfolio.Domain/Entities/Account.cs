@@ -3,8 +3,7 @@ namespace InvestmentPortfolio.Domain.Entities;
 using InvestmentPortfolio.Domain.Enums;
 using InvestmentPortfolio.Domain.ValueObjects;
 using InvestmentPortfolio.Domain.Events;
-using InvestmentPortfolio.Domain.Pricing;
-using System.Reflection.Metadata;
+using InvestmentPortfolio.Domain.Interfaces;
 using InvestmentPortfolio.Domain.Common;
 
 public class Account : Entity, IAggregateRoot
@@ -59,15 +58,29 @@ public class Account : Entity, IAggregateRoot
     public void Rename(AccountName newName) => Name = newName;
     public void ChangeType(AccountType accountType) => Type = accountType;
 
-    public Money GetMarketValue(DateOnly asOf, IPriceProvider priceProvider, string currency = "CAD")
+    public async Task<Money> GetMarketValue(DateOnly asOf, IPriceProvider priceProvider, string currency = "CAD")
     {
+        if (priceProvider == null) throw new ArgumentNullException(nameof(priceProvider));
+
         var total = Money.Zero(currency);
+
         foreach (var h in _holdings)
         {
-            var price = priceProvider.GetPrice(h.Symbol, asOf, currency); // price per unit
-            total = total + (price * h.Quantity.Value);
+            var price = await priceProvider.GetPriceAsync(h.Symbol, asOf);
+
+            if (price is null)
+            {
+                throw new InvalidOperationException($"No price found for {h.Symbol} on {asOf}");
+            }
+
+            // Convert unit price * quantity into Money
+            var holdingValue = new Money(price.Value * h.Quantity.Value, currency);
+
+            total = total + holdingValue;
         }
+
         return total;
     }
+
 
 }

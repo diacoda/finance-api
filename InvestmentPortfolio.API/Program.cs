@@ -7,6 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseSerilogLogging(builder.Configuration);
 var exportedActivities = new List<Activity>();
 builder.Services
+    .AddHttpClient()
     .AddApiDependencies(builder.Configuration, builder.Environment)
     .AddDatabase(builder.Configuration, builder.Environment)
     .AddTelemetry(builder.Configuration, builder.Environment)
@@ -22,7 +23,6 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapHealthChecksWithUI();
-//app.MapTelemetryEndpoints();           // Dev-only telemetry UI
 app.UseOpenTelemetryPrometheusScrapingEndpoint();
 app.MapControllers();
 app.Run();

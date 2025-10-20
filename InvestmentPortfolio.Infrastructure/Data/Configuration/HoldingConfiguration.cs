@@ -8,22 +8,39 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 public class HoldingConfiguration : IEntityTypeConfiguration<Holding>
 {
-    public void Configure(EntityTypeBuilder<Holding> b)
+    private Symbol CreateSymbolFromDbString(string dbValue)
     {
-        var symbolConverter = new ValueConverter<Symbol, string>(v => v.Value, v => new Symbol(v));
-        var quantityConverter = new ValueConverter<Quantity, decimal>(v => v.Value, v => new Quantity(v));
+        var parts = dbValue.Split('|');
+        if (parts.Length != 2)
+            throw new InvalidOperationException($"Invalid symbol format in DB: {dbValue}");
+        return new Symbol(parts[0], parts[1]);
+    }
 
-        b.HasKey(h => h.Id);
+    public void Configure(EntityTypeBuilder<Holding> builder)
+    {
+        // Symbol converter: stores as "VALUE|CURRENCY"
+        var symbolConverter = new ValueConverter<Symbol, string>(
+            v => $"{v.Value}|{v.Currency}",         // to db
+            v => CreateSymbolFromDbString(v)        // from db
+        );
 
-        b.Property(h => h.Symbol)
-         .HasConversion(symbolConverter)
-         .IsRequired();
+        var quantityConverter = new ValueConverter<Quantity, decimal>(
+            v => v.Value,
+            v => new Quantity(v)
+        );
 
-        b.Property(h => h.Quantity)
-         .HasConversion(quantityConverter)
-         .HasColumnType("REAL") // prefer numeric affinity in SQLite
-         .IsRequired();
+        builder.HasKey(h => h.Id);
 
-        b.Property(h => h.AccountId).IsRequired();
+        builder.Property(h => h.Symbol)
+            .HasConversion(symbolConverter)
+            .IsRequired()
+            .HasMaxLength(24);
+
+        builder.Property(h => h.Quantity)
+            .HasConversion(quantityConverter)
+            .HasColumnType("REAL")
+            .IsRequired();
+
+        builder.Property(h => h.AccountId).IsRequired();
     }
 }

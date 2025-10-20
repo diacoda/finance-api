@@ -2,7 +2,7 @@ namespace InvestmentPortfolio.Infrastructure.Pricing;
 
 using System.Text.Json;
 using InvestmentPortfolio.Domain.Entities;
-using InvestmentPortfolio.Application.Interfaces;
+using InvestmentPortfolio.Domain.Interfaces;
 using InvestmentPortfolio.Domain.ValueObjects;
 using InvestmentPortfolio.Infrastructure.Pricing.Yahoo;
 public class YahooPriceProvider : IPriceProvider

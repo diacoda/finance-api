@@ -2,7 +2,6 @@
 namespace InvestmentPortfolio.API.Controllers;
 
 using InvestmentPortfolio.Application.Commands;
-using InvestmentPortfolio.Domain.ValueObjects;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]

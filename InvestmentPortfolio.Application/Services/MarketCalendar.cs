@@ -1,6 +1,6 @@
 using InvestmentPortfolio.Application.Interfaces;
 
-namespace InvestmentPortfolio.Infrastructure.Services;
+namespace InvestmentPortfolio.Application.Services;
 
 public class MarketCalendar : IMarketCalendar
 {

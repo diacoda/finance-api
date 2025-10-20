@@ -8,8 +8,8 @@ using InvestmentPortfolio.Application.Features.Holdings.AddHolding;
 using InvestmentPortfolio.Application.Interfaces;
 using InvestmentPortfolio.Application.Services;
 using InvestmentPortfolio.Domain.ValueObjects;
+using InvestmentPortfolio.Domain.Interfaces;
 using InvestmentPortfolio.Infrastructure.Events;
-using InvestmentPortfolio.Infrastructure.Services;
 using InvestmentPortfolio.Infrastructure.Pricing;
 using InvestmentPortfolio.Infrastructure.Queries;
 using InvestmentPortfolio.Infrastructure.Repositories;
@@ -43,7 +43,7 @@ public static class DependencyInjectionConfig
         services.AddScoped<IPriceProvider, InMemoryPriceProvider>();
         services.AddScoped<IPriceProvider, YahooPriceProvider>();
         services.AddScoped<IPriceRepository, PriceRepository>();
-        services.AddHostedService<DailyPriceJob>();
+        services.AddHostedService<DailyPriceService>();
         // Domain + Application services
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
 

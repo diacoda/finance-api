@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using InvestmentPortfolio.Domain.Entities;
-using InvestmentPortfolio.Application.Interfaces;
+using InvestmentPortfolio.Domain.Interfaces;
 using InvestmentPortfolio.Domain.ValueObjects;
 
 namespace InvestmentPortfolio.Infrastructure.Pricing;

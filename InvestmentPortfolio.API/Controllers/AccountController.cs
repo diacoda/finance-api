@@ -5,7 +5,6 @@ using InvestmentPortfolio.API.Filters;
 using InvestmentPortfolio.Application.Contracts.Requests;
 using InvestmentPortfolio.Application.DTOs;
 using InvestmentPortfolio.Application.Interfaces;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace InvestmentPortfolio.API.Controllers;

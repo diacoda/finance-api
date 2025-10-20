@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
 
-namespace InvestmentPortfolio.Infrastructure.Configuration;
+namespace InvestmentPortfolio.Infrastructure.Config;
 
 public static class DatabasePathResolver
 {

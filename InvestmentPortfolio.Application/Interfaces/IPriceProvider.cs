@@ -1,4 +1,4 @@
-namespace InvestmentPortfolio.Domain.Interfaces;
+namespace InvestmentPortfolio.Application.Interfaces;
 
 using InvestmentPortfolio.Domain.ValueObjects;
 using InvestmentPortfolio.Domain.Entities;

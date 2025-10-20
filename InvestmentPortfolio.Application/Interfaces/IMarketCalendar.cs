@@ -1,7 +1,7 @@
 using System;
 
 
-namespace InvestmentPortfolio.Domain.Interfaces;
+namespace InvestmentPortfolio.Application.Interfaces;
 
 
 public interface IMarketCalendar

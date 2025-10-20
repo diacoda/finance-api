@@ -1,4 +1,4 @@
-using InvestmentPortfolio.Infrastructure.Configuration;
+using InvestmentPortfolio.Infrastructure.Config;
 using InvestmentPortfolio.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 

@@ -1,10 +1,7 @@
-using System.Threading.Tasks;
+namespace InvestmentPortfolio.Application.Interfaces;
+
 using InvestmentPortfolio.Domain.Entities;
 using InvestmentPortfolio.Domain.ValueObjects;
-
-
-namespace InvestmentPortfolio.Domain.Interfaces;
-
 
 public interface IPriceRepository
 {

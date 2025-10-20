@@ -1,7 +1,5 @@
-using System;
-using System.Threading.Tasks;
+using InvestmentPortfolio.Application.Interfaces;
 using InvestmentPortfolio.Domain.Entities;
-using InvestmentPortfolio.Domain.Interfaces;
 using InvestmentPortfolio.Domain.ValueObjects;
 using InvestmentPortfolio.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;

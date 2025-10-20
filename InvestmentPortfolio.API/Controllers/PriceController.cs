@@ -69,16 +69,17 @@ public class PricesController : ControllerBase
     /// <summary>
     /// Insert or update a price for a symbol and date.
     /// </summary>
-    [HttpPost("upsert")]
+    [HttpPut("{symbol}")]
     [Consumes("application/json")]
-    [ServiceFilter(typeof(ValidateRequestFilter<UpsertPriceRequest>))]
+    [ServiceFilter(typeof(ValidateRequestFilter<UpdatePriceRequest>))]
     [ProducesResponseType(typeof(PriceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult<PriceDto>> UpsertPrice(
-        [FromBody] UpsertPriceRequest request,
+    public async Task<ActionResult<PriceDto>> UpdatePrice(
+        string symbol,
+        [FromBody] UpdatePriceRequest request,
         CancellationToken ct)
     {
-        var dto = await _priceService.UpsertPriceAsync(request, ct);
+        var dto = await _priceService.UpdatePriceAsync(symbol, request, ct);
         return Ok(dto);
     }
 
@@ -99,6 +100,89 @@ public class PricesController : ControllerBase
 
         var dto = await _priceService.FetchAndUpsertFromProviderAsync(request, ct);
         return Ok(dto);
+    }
+    /// <summary>
+    /// Get a price for a specific symbol and date.
+    /// </summary>
+    [HttpGet("{symbol}/{date}")]
+    [ProducesResponseType(typeof(PriceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PriceDto>> GetPrice(string symbol, string date, CancellationToken ct)
+    {
+        if (!DateOnly.TryParse(date, out var parsedDate))
+            return BadRequest(new ProblemDetails { Title = "Invalid date format. Use YYYY-MM-DD." });
+
+        try
+        {
+            var dto = await _priceService.GetPriceAsync(symbol, parsedDate, ct);
+            if (dto is null)
+                return NotFound(new ProblemDetails { Title = $"No price found for {symbol} on {date}." });
+
+            return Ok(dto);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails { Title = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Get all historical prices for a symbol.
+    /// </summary>
+    [HttpGet("{symbol}/history")]
+    [ProducesResponseType(typeof(List<PriceDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<List<PriceDto>>> GetAllPrices(string symbol, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _priceService.GetAllPricesForSymbolAsync(symbol, ct);
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails { Title = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Delete a price for a symbol and date.
+    /// </summary>
+    [HttpDelete("{symbol}/{date}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> DeletePrice(string symbol, string date, CancellationToken ct)
+    {
+        if (!DateOnly.TryParse(date, out var parsedDate))
+            return BadRequest(new ProblemDetails { Title = "Invalid date format. Use YYYY-MM-DD." });
+
+        try
+        {
+            var deleted = await _priceService.DeletePriceAsync(symbol, parsedDate, ct);
+            if (!deleted)
+                return NotFound(new ProblemDetails { Title = $"Price not found for {symbol} on {date}." });
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new ProblemDetails { Title = ex.Message });
+        }
+    }
+    /// <summary>
+    /// Get all prices for all symbols on a given date.
+    /// </summary>
+    [HttpGet("date/{date}")]
+    [ProducesResponseType(typeof(List<PriceDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<List<PriceDto>>> GetAllPricesByDate(string date, CancellationToken ct)
+    {
+        if (!DateOnly.TryParse(date, out var parsedDate))
+            return BadRequest(new ProblemDetails { Title = "Invalid date format. Use YYYY-MM-DD." });
+
+        var prices = await _priceService.GetAllPricesByDateAsync(parsedDate, ct);
+        return Ok(prices);
     }
 
 }

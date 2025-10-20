@@ -1,3 +1,4 @@
+using InvestmentPortfolio.Domain.Enums;
 using InvestmentPortfolio.Domain.ValueObjects;
 
 namespace InvestmentPortfolio.Domain.Entities;

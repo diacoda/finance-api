@@ -24,13 +24,13 @@ public class PriceService : IPriceService
         _providers = providers;
     }
 
-    public async Task<PriceDto> UpsertPriceAsync(UpsertPriceRequest request, CancellationToken ct)
+    public async Task<PriceDto> UpdatePriceAsync(string symbolValue, UpdatePriceRequest request, CancellationToken ct)
     {
         var symbol = _symbols
-            .FirstOrDefault(s => s.Value.Equals(request.Symbol, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(s => s.Value.Equals(symbolValue, StringComparison.OrdinalIgnoreCase));
 
         if (symbol is null)
-            throw new ArgumentException($"Symbol '{request.Symbol}' is not in the accepted symbols list.");
+            throw new ArgumentException($"Symbol '{symbolValue}' is not in the accepted symbols list.");
 
         var price = new Price(
             symbol,
@@ -97,4 +97,97 @@ public class PriceService : IPriceService
         };
     }
 
+    public async Task<PriceDto?> GetPriceAsync(string symbolValue, DateOnly date, CancellationToken ct)
+    {
+        var symbol = _symbols.FirstOrDefault(s => s.Value.Equals(symbolValue, StringComparison.OrdinalIgnoreCase));
+        if (symbol is null)
+            throw new ArgumentException($"Symbol '{symbolValue}' is not in the accepted symbols list.");
+
+        var price = await _repository.GetAsync(symbol, date);
+        if (price is null) return null;
+
+        return new PriceDto
+        {
+            Symbol = price.Symbol.Value,
+            Date = price.Date,
+            Close = price.Value
+        };
+    }
+
+    public async Task<List<PriceDto>> GetAllPricesForSymbolAsync(string symbolValue, CancellationToken ct)
+    {
+        var symbol = _symbols.FirstOrDefault(s => s.Value.Equals(symbolValue, StringComparison.OrdinalIgnoreCase));
+        if (symbol is null)
+            throw new ArgumentException($"Symbol '{symbolValue}' is not in the accepted symbols list.");
+
+        var prices = await _repository.GetAllForSymbolAsync(symbol);
+
+        return prices.Select(p => new PriceDto
+        {
+            Symbol = p.Symbol.Value,
+            Date = p.Date,
+            Close = p.Value
+        }).ToList();
+    }
+
+    public async Task<bool> DeletePriceAsync(string symbolValue, DateOnly date, CancellationToken ct)
+    {
+        var symbol = _symbols.FirstOrDefault(s => s.Value.Equals(symbolValue, StringComparison.OrdinalIgnoreCase));
+        if (symbol is null)
+            throw new ArgumentException($"Symbol '{symbolValue}' is not in the accepted symbols list.");
+
+        return await _repository.DeleteAsync(symbol, date);
+    }
+
+    public async Task<List<PriceDto>> GetAllPricesByDateAsync(DateOnly date, CancellationToken ct)
+    {
+        var prices = await _repository.GetAllByDateAsync(date);
+
+        // Build a lookup by symbol name
+        var priceMap = prices.ToDictionary(p => p.Symbol.Value, StringComparer.OrdinalIgnoreCase);
+
+        // Map symbols to DTOs
+        return _symbols.Select(s =>
+        {
+            if (priceMap.TryGetValue(s.Value, out var p))
+            {
+                return new PriceDto
+                {
+                    Symbol = s.Value,
+                    Date = p.Date,
+                    Close = p.Value
+                };
+            }
+
+            return new PriceDto
+            {
+                Symbol = s.Value,
+                Date = date,
+                Close = 0 // or null if you later switch to nullable decimal
+            };
+        }).ToList();
+    }
+
+
+    /*
+    public async Task<Dictionary<string, decimal>> GetValuationByAssetClassAsync(CancellationToken ct)
+    {
+        var result = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var symbol in _symbols)
+        {
+            var prices = await _repository.GetAllForSymbolAsync(symbol);
+            if (prices.Count == 0) continue;
+
+            var latest = prices.OrderByDescending(p => p.Date).First();
+
+            if (!result.ContainsKey(symbol.AssetClass.ToString()))
+                result[symbol.AssetClass.ToString()] = 0;
+
+            result[symbol.AssetClass.ToString()] += latest.Value;
+        }
+
+        return result;
+    }
+    */
 }

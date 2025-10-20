@@ -1,3 +1,5 @@
+using InvestmentPortfolio.Domain.Enums;
+
 namespace InvestmentPortfolio.Application.DTOs;
 
 public class PriceDto

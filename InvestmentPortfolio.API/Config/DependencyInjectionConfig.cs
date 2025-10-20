@@ -74,8 +74,8 @@ public static class DependencyInjectionConfig
         services.AddScoped<IValidator<AddHoldingCommand>, AddHoldingCommandValidator>();
 
         // Validator for UpsertPriceRequest with access to symbols
-        services.AddScoped<IValidator<UpsertPriceRequest>>(sp =>
-            new UpsertPriceRequestValidator(symbols));
+        services.AddScoped<IValidator<UpdatePriceRequest>>(sp =>
+            new UpdatePriceRequestValidator(symbols));
         services.AddScoped<IValidator<UpsertPriceProviderRequest>>(sp =>
             new UpsertPriceProviderRequestValidator(symbols));
 

@@ -81,4 +81,12 @@ public class PriceRepository : IPriceRepository
         await _db.SaveChangesAsync();
         return true;
     }
+    public async Task<List<Price>> GetAllByDateAsync(DateOnly date)
+    {
+        return await _db.Prices
+            .AsNoTracking()
+            .Where(p => p.Date == date)
+            .OrderBy(p => (double)p.Value)  // 👈 convert decimal to double for SQLite compatibility
+            .ToListAsync();
+    }
 }

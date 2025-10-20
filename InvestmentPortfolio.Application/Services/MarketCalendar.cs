@@ -11,7 +11,7 @@ public class MarketCalendar : IMarketCalendar
         _holidays = holidays;
     }
 
-    public bool IsMarketOpen(DateOnly date, string? market = null)
+    public bool IsMarketOpen(DateOnly date, string? market = "TSX")
     {
         if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
             return false;
@@ -28,5 +28,17 @@ public class MarketCalendar : IMarketCalendar
     public bool IsHoliday(DateOnly date)
     {
         return _holidays.Values.Any(list => list.Contains(date));
+    }
+    public bool IsAfterMarketClose(string market)
+    {
+        var close = market switch
+        {
+            "TSX" => new TimeOnly(16, 0),
+            "NYSE" => new TimeOnly(16, 0),
+            _ => new TimeOnly(16, 0)
+        };
+
+        var now = TimeOnly.FromDateTime(DateTime.Now);
+        return now >= close;
     }
 }

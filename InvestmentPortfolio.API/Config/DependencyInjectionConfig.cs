@@ -25,7 +25,7 @@ public static class DependencyInjectionConfig
         List<Symbol> symbols = config
             .GetSection("Symbols")
             .Get<List<SymbolConfig>>()!
-            .Select(s => new Symbol(s.Value, s.Currency))
+            .Select(s => new Symbol(s.Value, s.Currency, s.Exchange))
             .ToList();
         services.AddSingleton(symbols);
 

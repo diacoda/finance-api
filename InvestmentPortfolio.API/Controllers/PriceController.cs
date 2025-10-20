@@ -2,6 +2,7 @@
 namespace InvestmentPortfolio.API.Controllers;
 
 using InvestmentPortfolio.Application.Commands;
+using InvestmentPortfolio.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -9,10 +10,14 @@ using Microsoft.AspNetCore.Mvc;
 public class PricesController : ControllerBase
 {
     private readonly FetchDailyPricesCommand _fetcher;
+    private readonly IMarketCalendar _calendar;
 
-    public PricesController(FetchDailyPricesCommand fetcher)
+    public PricesController(
+        FetchDailyPricesCommand fetcher,
+        IMarketCalendar calendar)
     {
         _fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
+        _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
     }
 
     /// <summary>
@@ -39,8 +44,18 @@ public class PricesController : ControllerBase
             fetchDate = DateOnly.FromDateTime(DateTime.Today);
         }
 
-        await _fetcher.ExecuteAsync(fetchDate, allowMarketClosed);
-        return Accepted(new { fetchedFor = fetchDate });
-    }
+        var today = DateOnly.FromDateTime(DateTime.Today);
 
+        // Reject future dates
+        if (fetchDate > today)
+            return BadRequest("Cannot fetch prices for future dates.");
+
+        // If today, enforce "after market close"
+        if (fetchDate == today && !_calendar.IsAfterMarketClose("TSX")) // or per exchange
+            return BadRequest("Prices for today are only available after market close.");
+
+        var result = await _fetcher.ExecuteAsync(fetchDate, allowMarketClosed);
+
+        return Ok(result); // returns details to client
+    }
 }

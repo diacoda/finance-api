@@ -4,8 +4,9 @@ public sealed class Symbol : IEquatable<Symbol>
 {
     public string Value { get; }
     public string Currency { get; } // ISO code, e.g., "CAD", "USD"
+    public string Exchange { get; } // Exchange code, e.g., "TSX", "NYSE", "NASDAQ"
 
-    public Symbol(string value, string currency = "CAD")
+    public Symbol(string value, string currency = "CAD", string exchange = "TSX")
     {
         if (string.IsNullOrWhiteSpace(value))
             throw new ArgumentException("Symbol is required.", nameof(value));
@@ -19,6 +20,7 @@ public sealed class Symbol : IEquatable<Symbol>
 
         Value = normalized;
         Currency = currency.Trim().ToUpperInvariant();
+        exchange = exchange.Trim().ToUpperInvariant();
     }
 
     public override string ToString() => $"{Value} ({Currency})";

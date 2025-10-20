@@ -26,29 +26,29 @@ public class DailyPriceService : BackgroundService
             try
             {
                 using var scope = _services.CreateScope();
-                DateTime now = DateTime.Now;
-                IMarketCalendar calendar = scope.ServiceProvider.GetRequiredService<IMarketCalendar>();
-                var today = DateOnly.FromDateTime(now);
-                bool isMarketOpen = calendar.IsMarketOpen(today);
-
                 var fetcher = scope.ServiceProvider.GetRequiredService<FetchDailyPricesCommand>();
 
-                bool isAtOrPastRunTime = now.TimeOfDay >= _options.RunTime;
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                _logger.LogInformation("Running scheduled price fetch for {date}", today);
 
-                if (isMarketOpen && isAtOrPastRunTime)
+                try
                 {
-                    _logger.LogInformation("Running scheduled price fetch for {date}", today);
-                    try
+                    var result = await fetcher.ExecuteAsync(today, allowMarketClosed: false);
+
+                    _logger.LogInformation("Fetch completed: {fetched} fetched, {skipped} skipped, {errors} errors",
+                        result.Fetched.Count, result.Skipped.Count, result.Errors.Count);
+
+                    if (result.Errors.Any())
                     {
-                        // allowMarketClosed = false so it respects market calendar
-                        await fetcher.ExecuteAsync(today, allowMarketClosed: false);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Error during FetchDailyPricesCommand execution");
+                        foreach (var err in result.Errors)
+                            _logger.LogWarning("Fetch error: {error}", err);
                     }
                 }
-                // short delay while waiting for run window
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error during FetchDailyPricesCommand execution");
+                }
+
                 await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
             }
             catch (TaskCanceledException) { /* shutting down */ }
@@ -58,6 +58,7 @@ public class DailyPriceService : BackgroundService
                 await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
             }
         }
+
         _logger.LogInformation("DailyPriceJob stopping");
     }
 }

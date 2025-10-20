@@ -1,3 +1,4 @@
+using InvestmentPortfolio.Application.DTOs;
 using InvestmentPortfolio.Application.Interfaces;
 using InvestmentPortfolio.Domain.Interfaces;
 using InvestmentPortfolio.Domain.ValueObjects;
@@ -30,27 +31,52 @@ public class FetchDailyPricesCommand
     /// Fetch prices for provided symbols for the given date. If allowMarketClosed = true then
     /// the command will still run for closed markets (useful for on-demand historical fetches).
     /// </summary>
-    public async Task ExecuteAsync(DateOnly date, bool allowMarketClosed = false)
+    public async Task<FetchPricesDto> ExecuteAsync(DateOnly date, bool allowMarketClosed = false)
     {
-        // Skip if market is closed and not explicitly allowed
-        if (!_calendar.IsMarketOpen(date) && !allowMarketClosed)
-            return;
+        var fetched = new List<string>();
+        var skipped = new List<string>();
+        var errors = new List<string>();
 
         foreach (var symbol in _symbols)
         {
-            // Skip if price already exists
+            var exchange = symbol.Exchange;
+            var marketOpen = _calendar.IsMarketOpen(date, exchange);
+
+            // Skip if market closed and not explicitly allowed
+            if (!marketOpen && !allowMarketClosed)
+            {
+                skipped.Add($"{symbol.Value} ({exchange}) - market closed");
+                continue;
+            }
+
+            // If today, only after close
+            if (date == DateOnly.FromDateTime(DateTime.Today) && !_calendar.IsAfterMarketClose(exchange))
+            {
+                skipped.Add($"{symbol.Value} ({exchange}) - before market close");
+                continue;
+            }
+
+            // Skip if already exists
             var existing = await _repository.GetAsync(symbol, date);
             if (existing != null)
+            {
+                skipped.Add($"{symbol.Value} ({exchange}) - already in DB");
                 continue;
+            }
 
-            // Pick provider by name: Yahoo for .TO symbols, any other name for the rest
+            // Provider selection
             string providerName = symbol.Value.EndsWith(".TO", StringComparison.OrdinalIgnoreCase)
                 ? "Yahoo"
                 : "Memory";
 
-            var provider = _providers.SingleOrDefault(p => p.ProviderName.Equals(providerName, StringComparison.OrdinalIgnoreCase));
+            var provider = _providers.SingleOrDefault(p =>
+                p.ProviderName.Equals(providerName, StringComparison.OrdinalIgnoreCase));
+
             if (provider == null)
-                throw new ApplicationException($"No price provider found for symbol {symbol.Value} with provider {providerName}");
+            {
+                errors.Add($"{symbol.Value} ({exchange}) - no provider {providerName}");
+                continue;
+            }
 
             try
             {
@@ -59,13 +85,20 @@ public class FetchDailyPricesCommand
                 {
                     var toSave = price with { Source = provider.ProviderName };
                     await _repository.SaveAsync(toSave);
+                    fetched.Add($"{symbol.Value} ({exchange}) from {providerName}");
+                }
+                else
+                {
+                    skipped.Add($"{symbol.Value} ({exchange}) - provider returned null");
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Optionally log; do not fail the whole fetch
+                errors.Add($"{symbol.Value} ({exchange}) - fetch failed: {ex.Message}");
             }
         }
+
+        return new FetchPricesDto(date, fetched, skipped, errors);
     }
 
 }

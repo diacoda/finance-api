@@ -16,6 +16,7 @@ using InvestmentPortfolio.Infrastructure.Pricing;
 using InvestmentPortfolio.Infrastructure.Providers;
 using InvestmentPortfolio.Infrastructure.Queries;
 using InvestmentPortfolio.Infrastructure.Repositories;
+using InvestmentPortfolio.API.HostedServices;
 
 namespace InvestmentPortfolio.API.Config;
 
@@ -38,7 +39,7 @@ public static class DependencyInjectionConfig
         services.AddScoped<IPriceProvider, InMemoryPriceProvider>();
         services.AddScoped<IPriceProvider, YahooPriceProvider>();
         services.AddScoped<IPriceRepository, PriceRepository>();
-
+        services.AddHostedService<DailyPriceJob>();
         // Domain + Application services
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
 

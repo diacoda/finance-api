@@ -7,4 +7,5 @@ public interface IPriceRepository
 {
     Task<Price?> GetAsync(Symbol symbol, DateOnly date);
     Task SaveAsync(Price price);
+    Task UpsertAsync(Price price);
 }

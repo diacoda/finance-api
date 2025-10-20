@@ -21,51 +21,77 @@ public static class DependencyInjectionConfig
 {
     public static IServiceCollection AddApiDependencies(this IServiceCollection services, IConfiguration config, IHostEnvironment env)
     {
-        //symbols
-        List<Symbol> symbols = config
+        // -------------------------------
+        // Symbols
+        // -------------------------------
+        var symbols = config
             .GetSection("Symbols")
             .Get<List<SymbolConfig>>()!
             .Select(s => new Symbol(s.Value, s.Currency, s.Exchange))
             .ToList();
-        services.AddSingleton(symbols);
+        services.AddSingleton(symbols); // List<Symbol> as singleton for DI
 
-        //holidays
-        var holidaysSection = config.GetSection("MarketHolidays");
-        // convert to Dictionary<string, List<DateOnly>>
-        var holidays = holidaysSection.GetChildren()
+        // -------------------------------
+        // Market Calendar / Holidays
+        // -------------------------------
+        var holidays = config.GetSection("MarketHolidays")
+            .GetChildren()
             .ToDictionary(
                 x => x.Key,
                 x => x.Get<List<string>>()!.Select(DateOnly.Parse).ToList()
             );
         services.AddSingleton<IMarketCalendar>(new MarketCalendar(holidays));
 
+        // -------------------------------
+        // Hosted Services
+        // -------------------------------
+        services.AddHostedService<DailyPriceService>();
+
+        // -------------------------------
+        // Commands / Providers / Repositories
+        // -------------------------------
         services.AddScoped<FetchDailyPricesCommand>();
         services.AddScoped<IPriceProvider, InMemoryPriceProvider>();
         services.AddScoped<IPriceProvider, YahooPriceProvider>();
         services.AddScoped<IPriceRepository, PriceRepository>();
-        services.AddHostedService<DailyPriceService>();
-        // Domain + Application services
-        services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+        services.AddScoped<IPriceService, PriceService>();
 
-        services.AddScoped<IAccountReadService, AccountReadService>();
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IAccountReadService, AccountReadService>();
 
-        services.AddScoped<IValidator<AddHoldingCommand>, AddHoldingCommandValidator>();
+        services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+
         services.AddScoped<AddHoldingCommandHandler>();
 
+        // -------------------------------
+        // FluentValidation Validators
+        // -------------------------------
         services.AddScoped<IValidator<CreateAccountRequest>, CreateAccountRequestValidator>();
         services.AddScoped<IValidator<UpdateAccountRequest>, UpdateAccountRequestValidator>();
         services.AddScoped<IValidator<AddHoldingRequest>, AddHoldingRequestValidator>();
         services.AddScoped<IValidator<UpdateHoldingRequest>, UpdateHoldingRequestValidator>();
+        services.AddScoped<IValidator<AddHoldingCommand>, AddHoldingCommandValidator>();
 
+        // Validator for UpsertPriceRequest with access to symbols
+        services.AddScoped<IValidator<UpsertPriceRequest>>(sp =>
+            new UpsertPriceRequestValidator(symbols));
+        services.AddScoped<IValidator<UpsertPriceProviderRequest>>(sp =>
+            new UpsertPriceProviderRequestValidator(symbols));
+
+        // -------------------------------
+        // Filters
+        // -------------------------------
         services.AddScoped(typeof(ValidateRequestFilter<>));
 
-        // Providers
-
+        // -------------------------------
+        // Misc / Trace / Logging
+        // -------------------------------
         services.AddSingleton<InMemoryTraceExporter>();
 
-        // Controllers + swagger base
+        // -------------------------------
+        // Controllers + Swagger
+        // -------------------------------
         services.AddControllers();
         services.AddEndpointsApiExplorer();
 

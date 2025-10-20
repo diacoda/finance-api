@@ -28,15 +28,14 @@ public class InMemoryPriceProvider : IPriceProvider
         }
     }
 
-    public Task<Price?> GetPriceAsync(Symbol symbol, DateOnly date)
+    public async Task<Price?> GetPriceAsync(Symbol symbol, DateOnly date)
     {
         if (!_prices.TryGetValue(symbol.Value, out var value))
         {
-            // Could return null or throw; here we return null if not found
-            return Task.FromResult<Price?>(null);
+            return null; // no need for Task.FromResult inside async method
         }
 
         var price = new Price(symbol, date, value, new Currency(symbol.Currency), ProviderName);
-        return Task.FromResult(price);
+        return price;
     }
 }

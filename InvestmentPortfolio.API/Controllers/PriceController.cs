@@ -1,6 +1,9 @@
 namespace InvestmentPortfolio.API.Controllers;
 
+using InvestmentPortfolio.API.Filters;
 using InvestmentPortfolio.Application.Commands;
+using InvestmentPortfolio.Application.Contracts.Requests;
+using InvestmentPortfolio.Application.DTOs;
 using InvestmentPortfolio.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,11 +14,16 @@ public class PricesController : ControllerBase
 {
     private readonly FetchDailyPricesCommand _fetcher;
     private readonly IMarketCalendar _calendar;
+    private readonly IPriceService _priceService;
 
-    public PricesController(FetchDailyPricesCommand fetcher, IMarketCalendar calendar)
+    public PricesController(
+        FetchDailyPricesCommand fetcher,
+        IMarketCalendar calendar,
+        IPriceService priceService)
     {
         _fetcher = fetcher ?? throw new ArgumentNullException(nameof(fetcher));
         _calendar = calendar ?? throw new ArgumentNullException(nameof(calendar));
+        _priceService = priceService ?? throw new ArgumentNullException(nameof(priceService));
     }
 
     /// <summary>
@@ -57,4 +65,40 @@ public class PricesController : ControllerBase
         var result = await _fetcher.ExecuteAsync(fetchDate, allowMarketClosed);
         return Ok(result);
     }
+
+    /// <summary>
+    /// Insert or update a price for a symbol and date.
+    /// </summary>
+    [HttpPost("upsert")]
+    [Consumes("application/json")]
+    [ServiceFilter(typeof(ValidateRequestFilter<UpsertPriceRequest>))]
+    [ProducesResponseType(typeof(PriceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PriceDto>> UpsertPrice(
+        [FromBody] UpsertPriceRequest request,
+        CancellationToken ct)
+    {
+        var dto = await _priceService.UpsertPriceAsync(request, ct);
+        return Ok(dto);
+    }
+
+    /// <summary>
+    /// Fetch a price from providers for a symbol and date, and upsert it.
+    /// </summary>
+    [HttpPost("fetch-provider")]
+    [Consumes("application/json")]
+    [ServiceFilter(typeof(ValidateRequestFilter<UpsertPriceProviderRequest>))]
+    [ProducesResponseType(typeof(PriceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<PriceDto>> FetchPriceFromProvider(
+        [FromBody] UpsertPriceProviderRequest request,
+        CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Symbol))
+            return BadRequest(new ProblemDetails { Title = "Symbol is required." });
+
+        var dto = await _priceService.FetchAndUpsertFromProviderAsync(request, ct);
+        return Ok(dto);
+    }
+
 }

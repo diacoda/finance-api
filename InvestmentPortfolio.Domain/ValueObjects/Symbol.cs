@@ -20,7 +20,7 @@ public sealed class Symbol : IEquatable<Symbol>
 
         Value = normalized;
         Currency = currency.Trim().ToUpperInvariant();
-        exchange = exchange.Trim().ToUpperInvariant();
+        Exchange = exchange.Trim().ToUpperInvariant();
     }
 
     public override string ToString() => $"{Value} ({Currency})";

@@ -14,6 +14,8 @@ using InvestmentPortfolio.Infrastructure.Pricing;
 using InvestmentPortfolio.Infrastructure.Queries;
 using InvestmentPortfolio.Infrastructure.Repositories;
 using InvestmentPortfolio.API.HostedServices;
+using InvestmentPortfolio.Domain.Events;
+using InvestmentPortfolio.Application.EventHandlers;
 
 namespace InvestmentPortfolio.API.Config;
 
@@ -64,6 +66,7 @@ public static class DependencyInjectionConfig
         services.AddScoped<ITransactionService, TransactionService>();
 
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+        services.AddScoped<IDomainEventHandler<TransactionCreated>, TransactionCreatedHandler>();
 
         services.AddScoped<AddHoldingCommandHandler>();
 

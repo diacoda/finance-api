@@ -13,7 +13,11 @@ public static class DatabaseConfig
         Directory.CreateDirectory(Path.GetDirectoryName(dbAbsolutePath)!);
 
         var connString = DatabasePathResolver.BuildSqliteConnectionString(dbAbsolutePath);
-        services.AddDbContext<AppDbContext>(options => options.UseSqlite(connString));
+        //services.AddDbContext<AppDbContext>(options => options.UseSqlite(connString));
+        services.AddDbContext<AppDbContext>((sp, options) =>
+        {
+            options.UseSqlite(connString);
+        }, ServiceLifetime.Scoped);
 
         return services;
     }

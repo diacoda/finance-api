@@ -1,26 +1,33 @@
 namespace InvestmentPortfolio.Infrastructure.Events;
 
 using InvestmentPortfolio.Application.Abstractions;
+using InvestmentPortfolio.Application.Interfaces;
 using InvestmentPortfolio.Domain.Events;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 public class DomainEventDispatcher : IDomainEventDispatcher
 {
     private readonly ILogger<DomainEventDispatcher> _logger;
+    private readonly IServiceProvider _provider;
 
-    // Later you can inject handlers (e.g., MediatR); for now we just log/pipeline
-    public DomainEventDispatcher(ILogger<DomainEventDispatcher> logger)
+    public DomainEventDispatcher(ILogger<DomainEventDispatcher> logger, IServiceProvider provider)
     {
+        _provider = provider;
         _logger = logger;
     }
 
-    public Task DispatchAsync(IEnumerable<IDomainEvent> events, CancellationToken ct = default)
+    public async Task DispatchAsync(IEnumerable<IDomainEvent> events, CancellationToken ct = default)
     {
-        foreach (var e in events)
+        foreach (var @event in events)
         {
-            _logger.LogInformation("Domain event raised: {EventType}", e.GetType().Name);
-            // TODO: route to specific handlers (e.g., via MediatR or custom registry)
+            _logger.LogInformation("Domain event raised: {EventType}", events.GetType().Name);
+            var handlerType = typeof(IDomainEventHandler<>).MakeGenericType(@event.GetType());
+            var handlers = _provider.GetServices(handlerType);
+            foreach (dynamic handler in handlers)
+            {
+                await handler.HandleAsync((dynamic)@event, ct);
+            }
         }
-        return Task.CompletedTask;
     }
 }

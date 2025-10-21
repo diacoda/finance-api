@@ -1,0 +1,62 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using InvestmentPortfolio.Domain.Entities;
+using InvestmentPortfolio.Domain.Interfaces;
+using InvestmentPortfolio.Domain.ValueObjects;
+using HtmlAgilityPack;
+using System.Globalization;
+
+namespace InvestmentPortfolio.Infrastructure.Pricing;
+
+public class InvestingPriceProvider : IPriceProvider
+{
+    private readonly IHttpClientFactory _httpClientFactory;
+    public string ProviderName { get; } = "Investing";
+
+    public InvestingPriceProvider(IHttpClientFactory httpClientFactory)
+    {
+        _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
+    }
+
+    public async Task<Price?> GetPriceAsync(Symbol symbol, DateOnly date)
+    {
+        string url = TdESeriesUrls[symbol.Value];
+        if (string.IsNullOrEmpty(url))
+            throw new ArgumentException($"Symbol {symbol.Value} is not supported by {ProviderName}.");
+        decimal value = await FetchTdESeriesPriceAsync(url, symbol.Value);
+        return new Price(symbol, date, value, new Currency(symbol.Currency), ProviderName);
+    }
+
+    private async Task<decimal> FetchTdESeriesPriceAsync(string url, string symbol)
+    {
+        var client = _httpClientFactory.CreateClient();
+        client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+
+        string html = await client.GetStringAsync(url);
+
+        var doc = new HtmlDocument();
+        doc.LoadHtml(html);
+
+        var priceNode = doc.DocumentNode.SelectSingleNode("//span[@id='last_last']");
+        if (priceNode != null)
+        {
+            var priceText = priceNode.InnerText.Trim();
+            if (decimal.TryParse(priceText, NumberStyles.Any, CultureInfo.InvariantCulture, out var price))
+            {
+                return price;
+            }
+            throw new ApplicationException($"Could not parse price for {symbol}.");
+        }
+        else
+        {
+            throw new ApplicationException($"Could not find price node for {symbol}.");
+        }
+    }
+    private static readonly Dictionary<string, string> TdESeriesUrls = new()
+    {
+        { "TDB900", "https://ca.investing.com/funds/td-indiciel-canadien-e" },
+        { "TDB902", "https://ca.investing.com/funds/td-us-index-e-cad" },
+        { "TDB911", "https://ca.investing.com/funds/td-international-index-e" }
+    };
+
+}

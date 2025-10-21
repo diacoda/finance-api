@@ -51,7 +51,7 @@ public static class DependencyInjectionConfig
         // Commands / Providers / Repositories
         // -------------------------------
         services.AddScoped<FetchDailyPricesCommand>();
-        services.AddScoped<IPriceProvider, InMemoryPriceProvider>();
+        services.AddScoped<IPriceProvider, InvestingPriceProvider>();
         services.AddScoped<IPriceProvider, YahooPriceProvider>();
         services.AddScoped<IPriceRepository, PriceRepository>();
         services.AddScoped<IPriceService, PriceService>();
@@ -59,6 +59,9 @@ public static class DependencyInjectionConfig
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IAccountReadService, AccountReadService>();
+
+        services.AddScoped<ITransactionRepository, TransactionRepository>();
+        services.AddScoped<ITransactionService, TransactionService>();
 
         services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
 
@@ -72,6 +75,8 @@ public static class DependencyInjectionConfig
         services.AddScoped<IValidator<AddHoldingRequest>, AddHoldingRequestValidator>();
         services.AddScoped<IValidator<UpdateHoldingRequest>, UpdateHoldingRequestValidator>();
         services.AddScoped<IValidator<AddHoldingCommand>, AddHoldingCommandValidator>();
+
+        services.AddScoped<IValidator<CreateTransactionRequest>, CreateTransactionRequestValidator>();
 
         // Validator for UpsertPriceRequest with access to symbols
         services.AddScoped<IValidator<UpdatePriceRequest>>(sp =>

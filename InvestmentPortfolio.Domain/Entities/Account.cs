@@ -14,6 +14,10 @@ public class Account : Entity, IAggregateRoot
 
     private readonly List<Holding> _holdings = new();
     public IReadOnlyCollection<Holding> Holdings => _holdings.AsReadOnly();
+    private readonly List<Transaction> _transactions = new();
+    // ✅ add this relationship
+    public IReadOnlyCollection<Transaction> Transactions => _transactions.AsReadOnly();
+
 
     // EF
     private Account() { }

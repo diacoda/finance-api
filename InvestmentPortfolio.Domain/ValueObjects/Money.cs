@@ -5,6 +5,12 @@ public sealed class Money : IEquatable<Money>
     public decimal Amount { get; }
     public string Currency { get; }
 
+    public Money(decimal amount)
+    {
+        Currency = "CAD";
+        Amount = decimal.Round(amount, 4);
+
+    }
     public Money(decimal amount, string currency)
     {
         if (string.IsNullOrWhiteSpace(currency))

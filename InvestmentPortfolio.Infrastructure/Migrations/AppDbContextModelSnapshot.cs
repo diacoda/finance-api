@@ -88,6 +88,45 @@ namespace InvestmentPortfolio.Infrastructure.Migrations
                     b.ToTable("Prices");
                 });
 
+            modelBuilder.Entity("Transaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Fees")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Quantity")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.ToTable("Transactions");
+                });
+
             modelBuilder.Entity("InvestmentPortfolio.Domain.Entities.Holding", b =>
                 {
                     b.HasOne("InvestmentPortfolio.Domain.Entities.Account", "Account")
@@ -99,9 +138,22 @@ namespace InvestmentPortfolio.Infrastructure.Migrations
                     b.Navigation("Account");
                 });
 
+            modelBuilder.Entity("Transaction", b =>
+                {
+                    b.HasOne("InvestmentPortfolio.Domain.Entities.Account", "Account")
+                        .WithMany("Transactions")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+                });
+
             modelBuilder.Entity("InvestmentPortfolio.Domain.Entities.Account", b =>
                 {
                     b.Navigation("Holdings");
+
+                    b.Navigation("Transactions");
                 });
 #pragma warning restore 612, 618
         }

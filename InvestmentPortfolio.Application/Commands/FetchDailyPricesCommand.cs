@@ -67,7 +67,7 @@ public class FetchDailyPricesCommand
             // Provider selection
             string providerName = symbol.Value.EndsWith(".TO", StringComparison.OrdinalIgnoreCase)
                 ? "Yahoo"
-                : "Memory";
+                : "Investing";
 
             var provider = _providers.SingleOrDefault(p =>
                 p.ProviderName.Equals(providerName, StringComparison.OrdinalIgnoreCase));

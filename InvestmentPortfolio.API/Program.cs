@@ -5,7 +5,6 @@ using Serilog;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilogLogging(builder.Configuration);
-var exportedActivities = new List<Activity>();
 builder.Services
     .AddHttpClient()
     .AddApiDependencies(builder.Configuration, builder.Environment)

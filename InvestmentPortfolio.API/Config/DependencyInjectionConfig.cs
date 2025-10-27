@@ -93,11 +93,6 @@ public static class DependencyInjectionConfig
         services.AddScoped(typeof(ValidateRequestFilter<>));
 
         // -------------------------------
-        // Misc / Trace / Logging
-        // -------------------------------
-        services.AddSingleton<InMemoryTraceExporter>();
-
-        // -------------------------------
         // Controllers + Swagger
         // -------------------------------
         services.AddControllers();

@@ -11,10 +11,6 @@ public static class TelemetryConfig
 {
     public static IServiceCollection AddTelemetry(this IServiceCollection services, IConfiguration config, IHostEnvironment env)
     {
-        // In-memory exporter for dev only (optional)
-        var inMemoryExporter = new InMemoryTraceExporter();
-        services.AddSingleton(inMemoryExporter);
-
         var serviceName = "InvestmentPortfolio.API";
         var serviceVersion = "1.0.0";
 
